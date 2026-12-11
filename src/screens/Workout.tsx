@@ -8,7 +8,7 @@ import { getPhoto, savePhoto } from '../lib/photo'
 import { kvGet, kvSet, lastHistory, setsOfSession } from '../lib/db'
 import { avgSetSeconds, logSet, patchSession, removeSet } from '../lib/session'
 import { remaining } from '../lib/progression'
-import { defaultStep, emptyLoad, formatLoad, formatLoadShort, loadTypeOf, totalKg, unitOf, withValue } from '../lib/load'
+import { defaultStep, emptyLoad, formatLoad, formatSet, loadTypeOf, totalKg, unitOf, withValue } from '../lib/load'
 
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.ceil(s) % 60)).padStart(2, '0')}`
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : 0 }
@@ -169,7 +169,7 @@ export function Workout({ session, onChange, onFinish, onExit }: {
         <div style={{ marginTop: 6 }}>{planned.target ? <b>Сегодня: {formatLoad(planned.target)} × {planned.targetReps}</b> : <b>Подбор веса</b>}</div>
         <div className="mut" style={{ marginTop: 4 }}>{planned.explain}</div>
         <div className="mut" style={{ marginTop: 8 }}>
-          Прошлый раз: {last?.length ? <>{last.map(s => `${formatLoadShort(s.load)}×${s.reps}`).join(' · ')} <span className="tiny">({new Date(last[0].doneAt).toLocaleDateString('ru')})</span></> : 'нет данных'}
+          Прошлый раз: {last?.length ? <>{last.map(s => formatSet(s.load, s.reps)).join(' · ')} <span className="tiny">({new Date(last[0].doneAt).toLocaleDateString('ru')})</span></> : 'нет данных'}
         </div>
       </div>
 
@@ -194,12 +194,12 @@ export function Workout({ session, onChange, onFinish, onExit }: {
           <Stepper label={unit === 'сек' ? 'Секунды' : 'Повторы'} value={reps} step={unit === 'сек' ? 5 : 1} min={0} onChange={setReps} />
         </div>
         {kind === 'per_side' && load.kind === 'per_side' && <div className="mut">Всего: <b>{tk} кг</b> {load.base > 0 ? `(гриф ${load.base} + 2×${load.perSide})` : '(без веса каретки)'}</div>}
-        <button className="pri big" style={{ marginTop: 10 }} onClick={done} disabled={reps <= 0}>Готово — записать подход</button>
+        <button className="pri big" style={{ marginTop: 10 }} onClick={done} disabled={reps <= 0}>Готово</button>
       </div>
 
       {doneHere.length > 0 && <div className="card"><h3>Выполнено</h3>
         {doneHere.map((s, i) => (
-          <div className="set" key={s.id}><span>{i + 1}. {formatLoad(s.load)} × {s.reps}{unitOf(ex) === 'sec' ? ' с' : ''}</span><button className="ghost dng" style={{ minHeight: 32, padding: '2px 10px' }} onClick={() => del(s)}>×</button></div>
+          <div className="set" key={s.id}><span>{i + 1}. {formatSet(s.load, s.reps, unitOf(ex) === 'sec')}</span><button className="ghost dng" style={{ minHeight: 32, padding: '2px 10px' }} onClick={() => del(s)}>×</button></div>
         ))}
       </div>}
 

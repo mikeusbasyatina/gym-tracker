@@ -32,7 +32,7 @@ export function formatLoad(l: Load | null): string {
 export const formatLoadShort = (l: Load | null): string => {
   if (!l) return '—'
   switch (l.kind) {
-    case 'per_side': return `${n(l.perSide)}/ст`
+    case 'per_side': return l.base > 0 ? `${n(l.perSide)}×2+${n(l.base)}` : `${n(l.perSide)}×2`
     case 'total': return `${n(l.kg)} кг`
     case 'stack': return `№${l.mark}`
     case 'band': return `рез.${l.level}`
@@ -88,3 +88,7 @@ export const withValue = (l: Load, v: number): Load => {
     default: return l
   }
 }
+
+/** Коротко: «10×2+20 × 8», «№7 × 10», «40 кг × 8» */
+export const formatSet = (l: Load, reps: number, sec = false): string =>
+  `${formatLoadShort(l)}${l.kind === 'time' ? '' : ' × '}${reps}${sec ? ' с' : ''}`.trim()

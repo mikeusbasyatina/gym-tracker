@@ -6,7 +6,7 @@ import { EQUIPMENT_BY_ID } from './data/equipment'
 import { getActiveSession, listSessions, setsOfSession } from './lib/db'
 import { buildPlan, finishSession, startSession, summary } from './lib/session'
 import { isTaper, plannedMinutes, targetFor } from './lib/progression'
-import { formatLoad, formatLoadShort, unitOf } from './lib/load'
+import { formatLoad, formatSet, unitOf } from './lib/load'
 import { Workout } from './screens/Workout'
 import { Catalog, Settings } from './screens/Catalog'
 
@@ -139,7 +139,7 @@ function Summary({ id, onBack }: { id: string; onBack: () => void }) {
         return (
           <div className="card" key={ex.id}>
             <b>{ex.ru}</b>
-            <div className="mut">{sets.map(s => `${formatLoadShort(s.load)}×${s.reps}`).join(' · ')}</div>
+            <div className="mut">{sets.map(s => formatSet(s.load, s.reps)).join(' · ')}</div>
             <div style={{ marginTop: 6 }}>Следующий раз: {next.target ? `${formatLoad(next.target)} × ${next.reps}` : `${next.reps}+ ${unitOf(ex) === 'sec' ? 'с' : 'повт.'}`}</div>
             <div className="tiny">{next.explain}</div>
           </div>
@@ -168,7 +168,7 @@ function History({ onBack }: { onBack: () => void }) {
           <div className="tiny">{s.status === 'completed' ? 'завершена' : 'не завершена'}</div>
           {open === s.id && s.plan.map(p => {
             const ss = sets.filter(x => x.exerciseId === p.exerciseId)
-            return ss.length ? <div key={p.exerciseId} style={{ marginTop: 8 }}><b>{EXERCISE_BY_ID[p.exerciseId].ru}</b><div className="mut">{ss.map(x => `${formatLoadShort(x.load)}×${x.reps}`).join(' · ')}</div></div> : null
+            return ss.length ? <div key={p.exerciseId} style={{ marginTop: 8 }}><b>{EXERCISE_BY_ID[p.exerciseId].ru}</b><div className="mut">{ss.map(x => formatSet(x.load, x.reps)).join(' · ')}</div></div> : null
           })}
         </div>
       ))}
