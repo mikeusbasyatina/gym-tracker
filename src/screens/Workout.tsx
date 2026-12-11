@@ -3,6 +3,8 @@ import type { Load, Session, SetLog } from '../types'
 import { EXERCISE_BY_ID } from '../data/exercises'
 import { EQUIPMENT_BY_ID } from '../data/equipment'
 import { findTemplate } from '../data/program'
+import { CUES } from '../data/cues'
+import { getPhoto, savePhoto } from '../lib/photo'
 import { kvGet, kvSet, lastHistory, setsOfSession } from '../lib/db'
 import { avgSetSeconds, logSet, patchSession, removeSet } from '../lib/session'
 import { remaining } from '../lib/progression'
@@ -28,7 +30,7 @@ function Stepper(p: { label: string; value: number; step: number; onChange: (v: 
   return (
     <div>
       <div className="lab">{p.label}</div>
-      <div className="step">
+      <div className="step sm">
         <button onClick={() => set(p.value - p.step)} aria-label="минус">−</button>
         <input inputMode="decimal" value={txt} onChange={e => setTxt(e.target.value)} onBlur={() => set(num(txt))} />
         <button onClick={() => set(p.value + p.step)} aria-label="плюс">+</button>
@@ -46,6 +48,7 @@ export function Workout({ session, onChange, onFinish, onExit }: {
   const [now, setNow] = useState(Date.now())
   const [warm, setWarm] = useState<boolean[]>([])
   const [eqSet, setEqSet] = useState<Record<string, string>>({})
+  const [photo, setPhoto] = useState<string | undefined>()
   const tpl = findTemplate(session.templateId)?.template
   const idx = session.exIndex
   const planned = idx >= 0 ? session.plan[idx] : undefined
@@ -69,6 +72,8 @@ export function Workout({ session, onChange, onFinish, onExit }: {
     setReps(lastMine?.reps ?? planned.targetReps)
     setStart.current = Date.now()
     if (eq) kvGet<Record<string, string>>('eqset:' + eq.id).then(v => setEqSet(v ?? {}))
+    setPhoto(undefined)
+    if (eq) getPhoto(eq.id).then(setPhoto)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, ex?.id, loaded])
 
@@ -142,8 +147,13 @@ export function Workout({ session, onChange, onFinish, onExit }: {
   return (
     <>
       <div className="row sp"><span className="mut">Упражнение {idx + 1} из {session.plan.length}</span><button className="ghost" onClick={onExit}>Свернуть</button></div>
-      <h1>{ex.ru}</h1>
+      <label className="photo">
+        {photo ? <img src={photo} alt={eq?.ru} /> : <span>📷 Добавить фото тренажёра из твоего зала</span>}
+        <input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (f && eq) setPhoto(await savePhoto(eq.id, f)) }} />
+      </label>
+      <h1 style={{ marginTop: 10 }}>{ex.ru}</h1>
       <div className="mut">{eq?.ru}{planned.substitutedFrom && <span className="chip warn">замена</span>}</div>
+      {(CUES[ex.id] ?? ex.cue) && <div className="cue">{CUES[ex.id] ?? ex.cue}</div>}
 
       {resting && (
         <div className="card acc">
@@ -161,7 +171,6 @@ export function Workout({ session, onChange, onFinish, onExit }: {
         <div className="mut" style={{ marginTop: 8 }}>
           Прошлый раз: {last?.length ? <>{last.map(s => `${formatLoadShort(s.load)}×${s.reps}`).join(' · ')} <span className="tiny">({new Date(last[0].doneAt).toLocaleDateString('ru')})</span></> : 'нет данных'}
         </div>
-        {ex.cue && <div className="tiny" style={{ marginTop: 6 }}>Подсказка: {ex.cue}</div>}
       </div>
 
       {eq && eq.settings.length > 0 && (
@@ -176,16 +185,16 @@ export function Workout({ session, onChange, onFinish, onExit }: {
 
       <div className="card">
         <b>Подход {Math.min(doneHere.length + 1, planned.sets)} из {planned.sets}{setDone && ' · план выполнен'}</b>
-        {kind === 'per_side' && load.kind === 'per_side' && <>
-          <Stepper label={`Блины на сторону, кг${eq?.note ? ' (' + eq.note + ')' : ''}`} value={load.perSide} step={step} min={0} onChange={v => setLoad(withValue(load, v))} />
-          <div className="mut">Всего: <b>{tk} кг</b> {load.base > 0 ? `(гриф ${load.base} + 2×${load.perSide})` : '(без учёта веса каретки)'}</div>
-        </>}
-        {kind === 'total' && load.kind === 'total' && <Stepper label={`Вес, кг${eq?.note ? ' (' + eq.note + ')' : ''}`} value={load.kg} step={step} min={0} onChange={v => setLoad(withValue(load, v))} />}
-        {kind === 'stack' && load.kind === 'stack' && <Stepper label="Отметка стека (номер пластины)" value={load.mark} step={1} min={1} onChange={v => setLoad(withValue(load, v))} />}
-        {kind === 'band' && load.kind === 'band' && <Stepper label="Уровень резинки (1 — лёгкая)" value={load.level} step={1} min={1} onChange={v => setLoad(withValue(load, v))} />}
-        {kind === 'bodyweight' && load.kind === 'bodyweight' && <Stepper label="Доп. вес, кг (минус = помощь)" value={load.added} step={step} onChange={v => setLoad(withValue(load, v))} />}
-        <Stepper label={unit === 'сек' ? 'Секунды' : 'Повторы'} value={reps} step={unit === 'сек' ? 5 : 1} min={0} onChange={setReps} />
-        <button className="pri big" onClick={done} disabled={reps <= 0}>Готово — записать подход</button>
+        <div className="two">
+          {kind === 'per_side' && load.kind === 'per_side' && <Stepper label="На сторону, кг" value={load.perSide} step={step} min={0} onChange={v => setLoad(withValue(load, v))} />}
+          {kind === 'total' && load.kind === 'total' && <Stepper label={eq?.note ? `Вес, кг (${eq.note.replace('кг ', '')})` : 'Вес, кг'} value={load.kg} step={step} min={0} onChange={v => setLoad(withValue(load, v))} />}
+          {kind === 'stack' && load.kind === 'stack' && <Stepper label="Отметка стека" value={load.mark} step={1} min={1} onChange={v => setLoad(withValue(load, v))} />}
+          {kind === 'band' && load.kind === 'band' && <Stepper label="Резинка, уровень" value={load.level} step={1} min={1} onChange={v => setLoad(withValue(load, v))} />}
+          {kind === 'bodyweight' && load.kind === 'bodyweight' && <Stepper label="Доп. вес (− помощь)" value={load.added} step={step} onChange={v => setLoad(withValue(load, v))} />}
+          <Stepper label={unit === 'сек' ? 'Секунды' : 'Повторы'} value={reps} step={unit === 'сек' ? 5 : 1} min={0} onChange={setReps} />
+        </div>
+        {kind === 'per_side' && load.kind === 'per_side' && <div className="mut">Всего: <b>{tk} кг</b> {load.base > 0 ? `(гриф ${load.base} + 2×${load.perSide})` : '(без веса каретки)'}</div>}
+        <button className="pri big" style={{ marginTop: 10 }} onClick={done} disabled={reps <= 0}>Готово — записать подход</button>
       </div>
 
       {doneHere.length > 0 && <div className="card"><h3>Выполнено</h3>

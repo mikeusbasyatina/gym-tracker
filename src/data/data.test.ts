@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EQUIPMENT, EQUIPMENT_BY_ID } from './equipment'
 import { EXERCISES, EXERCISE_BY_ID } from './exercises'
 import { PHASES, phaseFor } from './program'
+import { CUES } from './cues'
 
 describe('каталог', () => {
   it('id уникальны', () => {
@@ -17,6 +18,9 @@ describe('каталог', () => {
   })
   it('в каждой программе существуют упражнения', () => {
     for (const p of PHASES) for (const t of p.templates) for (const e of t.exercises) expect(EXERCISE_BY_ID[e.id], `${t.id}:${e.id}`).toBeTruthy()
+  })
+  it('у каждого упражнения есть краткое описание', () => {
+    for (const x of EXERCISES) expect(CUES[x.id] ?? x.cue, x.id).toBeTruthy()
   })
   it('фазы переключаются по дате', () => {
     expect(phaseFor('2026-12-11').id).toBe('tournament')
